@@ -1947,8 +1947,14 @@ wStrap был установлен по адресу "{1}".</value>
   <data name="Overlay.Menu.Io" xml:space="preserve">
     <value>I/O</value>
   </data>
+  <data name="Overlay.Menu.PingServer" xml:space="preserve">
+    <value>Пинг до сервера (ICMP)</value>
+  </data>
+  <data name="Overlay.Menu.PingRelay" xml:space="preserve">
+    <value>Пинг до ретранслятора (ICMP)</value>
+  </data>
   <data name="Overlay.Menu.PingHint" xml:space="preserve">
-    <value>Включите статистику производительности в Roblox, чтобы видеть сетевой пинг.</value>
+    <value>Показывает сетевой пинг Roblox при открытой статистике или приблизительный пинг по ICMP.</value>
   </data>
   <data name="Overlay.Menu.Ping" xml:space="preserve">
     <value>Пинг</value>

@@ -44,6 +44,7 @@ namespace Bloxstrap.Models.Entities
         public long UserId { get; set; } = 0;
 
         public string MachineAddress { get; set; } = string.Empty;
+        public string? GameServerAddress { get; set; }
 
         public bool MachineAddressValid => !string.IsNullOrEmpty(MachineAddress) && !MachineAddress.StartsWith("10.");
 

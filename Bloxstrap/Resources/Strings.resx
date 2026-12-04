@@ -2296,8 +2296,14 @@ Press cancel to go back.</value>
   <data name="Overlay.Menu.Io" xml:space="preserve">
     <value>I/O</value>
   </data>
+  <data name="Overlay.Menu.PingServer" xml:space="preserve">
+    <value>Server ping (ICMP)</value>
+  </data>
+  <data name="Overlay.Menu.PingRelay" xml:space="preserve">
+    <value>Relay ping (ICMP)</value>
+  </data>
   <data name="Overlay.Menu.PingHint" xml:space="preserve">
-    <value>Enable Performance Stats in Roblox settings to show network ping.</value>
+    <value>Uses Roblox network ping when Performance Stats are visible, or an ICMP estimate otherwise.</value>
   </data>
   <data name="Overlay.Menu.Ping" xml:space="preserve">
     <value>Ping</value>

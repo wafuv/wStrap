@@ -121,7 +121,7 @@
                         <TextBlock x:Name="MenuNetText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
                     </Grid>
 
-                    <TextBlock Text="{x:Static resources:Strings.Overlay_Menu_Ping}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,8,0,2" />
+                    <TextBlock x:Name="PingChartLabel" Text="{x:Static resources:Strings.Overlay_Menu_Ping}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,8,0,2" />
                     <Canvas x:Name="PingChart" ToolTip="{x:Static resources:Strings.Overlay_Menu_PingHint}" Height="52" ClipToBounds="True">
                         <Polyline x:Name="PingPolyline" Stroke="#4F8CFF" StrokeThickness="1.5" />
                     </Canvas>

@@ -1,3 +1,4 @@
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -52,6 +53,7 @@ namespace Bloxstrap.UI.Elements.Overlay
         private long _pingSum = 0;
         private int _pingCount = 0;
         private int? _lastLatency = null;
+        private PingSource _pingSource;
 
         private readonly List<int> _pingHistory = new();
 
@@ -970,14 +972,15 @@ namespace Bloxstrap.UI.Elements.Overlay
         /// <summary>
         /// Updates the wifi icon, ping number and the compact circle's latency dot.
         /// </summary>
-        private void UpdatePingDisplay(int? latency)
+        private void UpdatePingDisplay(int? latency, bool isEstimate = false)
         {
             Color dotColor;
 
             if (latency is int l)
             {
-                PingText.Text = $"{l} ms";
-                ExpPingText.Text = $"{l} ms";
+                string display = !isEstimate ? $"{l} ms" : l == 0 ? "<1 ms" : $"≈{l} ms";
+                PingText.Text = display;
+                ExpPingText.Text = display;
                 _pingHistory.Add(l);
                 if (_pingHistory.Count > 48)
                     _pingHistory.RemoveAt(0);
@@ -1012,16 +1015,12 @@ namespace Bloxstrap.UI.Elements.Overlay
         private void StartPinging()
         {
             StopPinging();
-            _pingHistory.Clear();
-            DrawPingChart();
-            _pingSum = 0;
-            _pingCount = 0;
-            _lastLatency = null;
 
             _pingCancellation = new CancellationTokenSource();
             var token = _pingCancellation.Token;
             var interval = TimeSpan.FromSeconds(Math.Max(1, App.Settings.Prop.GameOverlayPingInterval));
-            _ = Task.Run(() => ReadPingLoopAsync(interval, token));
+            var activity = _activityWatcher?.Data;
+            _ = Task.Run(() => ReadPingLoopAsync(activity, interval, token));
         }
 
         private void StopPinging()
@@ -1029,24 +1028,41 @@ namespace Bloxstrap.UI.Elements.Overlay
             _pingCancellation?.Cancel();
             _pingCancellation?.Dispose();
             _pingCancellation = null;
+            SetPingSource(PingSource.None);
             UpdatePingDisplay(null);
         }
 
-        private async Task ReadPingLoopAsync(TimeSpan interval, CancellationToken token)
+        private async Task ReadPingLoopAsync(ActivityData? activity, TimeSpan interval, CancellationToken token)
         {
-            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
-                return;
-
             try
             {
-                var reader = new RobloxPingReader();
+                var reader = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? new RobloxPingReader() : null;
+                var direct = GetPublicPingAddress(activity?.GameServerAddress ?? activity?.MachineAddress);
+                var relay = activity?.GameServerAddress is not null ? GetPublicPingAddress(activity.MachineAddress) : null;
+                using var probe = new Ping();
                 using var timer = new PeriodicTimer(interval);
                 do
                 {
                     if (IsOverlayVisibleForPing())
                     {
-                        int? latency = await reader.ReadAsync(_watcher.RobloxWindowHandle);
-                        await Dispatcher.InvokeAsync(() => ApplyPingSample(latency), DispatcherPriority.Background, token);
+                        var source = PingSource.Roblox;
+                        int? latency = null;
+                        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) && reader is not null)
+                            latency = await reader.ReadAsync(_watcher.RobloxWindowHandle);
+
+                        if (latency is null && direct is not null)
+                        {
+                            source = PingSource.ServerIcmp;
+                            latency = await ProbeAddressAsync(probe, direct);
+                        }
+
+                        if (latency is null && relay is not null)
+                        {
+                            source = PingSource.RelayIcmp;
+                            latency = await ProbeAddressAsync(probe, relay);
+                        }
+
+                        await Dispatcher.InvokeAsync(() => ApplyPingSample(latency, source), DispatcherPriority.Background, token);
                     }
                 }
                 while (await timer.WaitForNextTickAsync(token));
@@ -1062,11 +1078,75 @@ namespace Bloxstrap.UI.Elements.Overlay
 
         private bool IsOverlayVisibleForPing() => Dispatcher.Invoke(() => IsVisible);
 
-        private void ApplyPingSample(int? latency)
+        private enum PingSource
         {
-            UpdatePingDisplay(latency);
-            if (latency is not int milliseconds)
+            None,
+            Roblox,
+            ServerIcmp,
+            RelayIcmp
+        }
+
+        private static IPAddress? GetPublicPingAddress(string? value)
+        {
+            if (!IPAddress.TryParse(value, out var address) ||
+                address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+                return null;
+
+            var bytes = address.GetAddressBytes();
+            return bytes[0] is 0 or 10 or 127 or >= 224 ||
+                (bytes[0] == 100 && bytes[1] is >= 64 and <= 127) ||
+                (bytes[0] == 169 && bytes[1] == 254) ||
+                (bytes[0] == 172 && bytes[1] is >= 16 and <= 31) ||
+                (bytes[0] == 192 && bytes[1] == 168)
+                ? null : address;
+        }
+
+        private static async Task<int?> ProbeAddressAsync(Ping probe, IPAddress address)
+        {
+            try
+            {
+                var reply = await probe.SendPingAsync(address, 900);
+                return reply.Status == IPStatus.Success ? (int)reply.RoundtripTime : null;
+            }
+            catch (PingException)
+            {
+                return null;
+            }
+        }
+
+        private void SetPingSource(PingSource source)
+        {
+            if (_pingSource == source)
                 return;
+
+            _pingSource = source;
+            _pingHistory.Clear();
+            _pingSum = 0;
+            _pingCount = 0;
+            _lastLatency = null;
+            DrawPingChart();
+
+            var description = source switch
+            {
+                PingSource.ServerIcmp => Strings.Overlay_Menu_PingServer,
+                PingSource.RelayIcmp => Strings.Overlay_Menu_PingRelay,
+                _ => Strings.Overlay_Menu_PingHint
+            };
+            PingText.ToolTip = ExpPingText.ToolTip = PingChart.ToolTip = description;
+            PingChartLabel.Text = source is PingSource.ServerIcmp or PingSource.RelayIcmp
+                ? description : Strings.Overlay_Menu_Ping;
+        }
+
+        private void ApplyPingSample(int? latency, PingSource source)
+        {
+            if (latency is not int milliseconds)
+            {
+                UpdatePingDisplay(null);
+                return;
+            }
+
+            SetPingSource(source);
+            UpdatePingDisplay(latency, source is PingSource.ServerIcmp or PingSource.RelayIcmp);
 
             _pingSum += milliseconds;
             _pingCount++;

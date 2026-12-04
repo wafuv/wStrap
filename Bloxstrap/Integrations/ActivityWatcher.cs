@@ -252,6 +252,7 @@
                         return;
                     }
 
+                    Data.GameServerAddress = match.Groups[2].Value;
                     Data.MachineAddress = match.Groups[1].Value;
 
                     App.Logger.WriteLine(LOG_IDENT, $"Server is UDMUX protected ({Data})");

@@ -6225,7 +6225,25 @@ namespace Bloxstrap.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Enable Performance Stats in Roblox settings to show network ping.
+        ///   Looks up a localized string similar to Server ping (ICMP).
+        /// </summary>
+        public static string Overlay_Menu_PingServer {
+            get {
+                return ResourceManager.GetString("Overlay.Menu.PingServer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Relay ping (ICMP).
+        /// </summary>
+        public static string Overlay_Menu_PingRelay {
+            get {
+                return ResourceManager.GetString("Overlay.Menu.PingRelay", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Uses Roblox network ping when Performance Stats are visible, or an ICMP estimate otherwise.
         /// </summary>
         public static string Overlay_Menu_PingHint {
             get {
