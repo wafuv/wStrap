@@ -25,7 +25,7 @@ namespace Bloxstrap.UI.Elements.Overlay
                 return null;
 
             // The Performance Stats bar is at the top of the game client.
-            int bandHeight = Math.Min(client.Bottom, (int)Math.Ceiling(120 * GetDpiForWindow(gameWindow) / 96.0));
+            int bandHeight = Math.Min(client.Bottom, (int)Math.Ceiling(160 * GetDpiForWindow(gameWindow) / 96.0));
             var band = Rectangle.Intersect(
                 new Rectangle(origin.X, origin.Y, client.Right, bandHeight),
                 System.Windows.Forms.SystemInformation.VirtualScreen);
@@ -83,13 +83,27 @@ namespace Bloxstrap.UI.Elements.Overlay
         internal static int? FindPing(OcrResult result)
         {
             var words = result.Lines.SelectMany(line => line.Words).ToArray();
-            foreach (var label in words.Where(word => word.Text.TrimEnd(':').ToUpperInvariant() is "PING" or "ПИНГ" or "ЗАДЕРЖКА"))
+            for (int labelIndex = 0; labelIndex < words.Length; labelIndex++)
             {
-                // The CPU/GPU headings share the same row as the ping heading in Roblox's stats bar.
-                if (!words.Any(word => (word.Text.ToUpperInvariant() is "CPU" or "GPU" or "ЦП" or "ГП") &&
-                    word.BoundingRect.X < label.BoundingRect.X &&
-                    Math.Abs(word.BoundingRect.Y - label.BoundingRect.Y) <= Math.Max(36, label.BoundingRect.Height * 2)))
-                    continue;
+                var label = words[labelIndex];
+                string caption = label.Text.TrimEnd(':').ToUpperInvariant();
+                bool isNetworkPing = caption == "NETWORKPING" ||
+                    (caption == "NETWORK" && labelIndex + 1 < words.Length &&
+                     words[labelIndex + 1].Text.TrimEnd(':').Equals("Ping", StringComparison.OrdinalIgnoreCase) &&
+                     OnSameRow(label, words[labelIndex + 1]) &&
+                     words[labelIndex + 1].BoundingRect.X - label.BoundingRect.Right <= label.BoundingRect.Height);
+
+                if (!isNetworkPing)
+                {
+                    if (caption is not ("PING" or "ПИНГ" or "ЗАДЕРЖКА"))
+                        continue;
+
+                    // A generic "Ping" caption also appears in some games. Require a Roblox stats heading nearby.
+                    if (!words.Any(word => (word.Text.ToUpperInvariant() is "CPU" or "GPU" or "ЦП" or "ГП") &&
+                        word.BoundingRect.X < label.BoundingRect.X &&
+                        Math.Abs(word.BoundingRect.Y - label.BoundingRect.Y) <= Math.Max(36, label.BoundingRect.Height * 2)))
+                        continue;
+                }
 
                 double bestDistance = double.PositiveInfinity;
                 int? best = null;
@@ -108,8 +122,7 @@ namespace Bloxstrap.UI.Elements.Overlay
                     if (!match.Success && i + 1 < words.Length)
                     {
                         var unit = words[i + 1];
-                        if (Math.Abs(unit.BoundingRect.Y - word.BoundingRect.Y) <= word.BoundingRect.Height / 2 &&
-                            unit.BoundingRect.X - word.BoundingRect.Right <= word.BoundingRect.Height)
+                        if (OnSameRow(word, unit) && unit.BoundingRect.X - word.BoundingRect.Right <= word.BoundingRect.Height)
                             match = Milliseconds.Match(word.Text + unit.Text);
                     }
 
@@ -127,6 +140,9 @@ namespace Bloxstrap.UI.Elements.Overlay
 
             return null;
         }
+
+        private static bool OnSameRow(OcrWord first, OcrWord second) =>
+            Math.Abs(first.BoundingRect.Y - second.BoundingRect.Y) <= first.BoundingRect.Height / 2;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct ClientRect
