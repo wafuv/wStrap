@@ -1947,6 +1947,9 @@ wStrap был установлен по адресу "{1}".</value>
   <data name="Overlay.Menu.Io" xml:space="preserve">
     <value>I/O</value>
   </data>
+  <data name="Overlay.Menu.PingHint" xml:space="preserve">
+    <value>Включите статистику производительности в Roblox, чтобы видеть сетевой пинг.</value>
+  </data>
   <data name="Overlay.Menu.Ping" xml:space="preserve">
     <value>Пинг</value>
   </data>
@@ -1961,6 +1964,9 @@ wStrap был установлен по адресу "{1}".</value>
   </data>
   <data name="Overlay.Menu.AutoRejoinHint" xml:space="preserve">
     <value>Вернуться на сервер после вылета</value>
+  </data>
+  <data name="Overlay.Menu.Collapse" xml:space="preserve">
+    <value>Свернуть капсулу</value>
   </data>
   <data name="Overlay.Menu.Blur" xml:space="preserve">
     <value>Размытие фона капсулы</value>

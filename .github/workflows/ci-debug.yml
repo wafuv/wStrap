@@ -27,5 +27,5 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         #name: Fishstrap (Debug) (${{ github.sha }})
-        path: .\Bloxstrap\bin\Debug\net6.0-windows\win-x64\publish\Fishstrap.exe
+        path: .\Bloxstrap\bin\Debug\net6.0-windows10.0.19041.0\win-x64\publish\wStrap.exe
         archive: false

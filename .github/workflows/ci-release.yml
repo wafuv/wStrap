@@ -27,7 +27,7 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         #name: Fishstrap (Release) (${{ github.sha }})
-        path: .\Bloxstrap\bin\Release\net6.0-windows\win-x64\publish\wStrap.exe
+        path: .\Bloxstrap\bin\Release\net6.0-windows10.0.19041.0\win-x64\publish\wStrap.exe
         archive: false
 
   release:

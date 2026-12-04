@@ -6,7 +6,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 
 using Image = System.Windows.Controls.Image;
 using PixelFormat = System.Drawing.Imaging.PixelFormat;
@@ -24,9 +23,14 @@ namespace Bloxstrap.UI.Elements.Overlay
         private readonly Border _pill;
         private readonly Grid _layer;
         private readonly Image _image;
-        private readonly DispatcherTimer _timer;
         private readonly RectangleGeometry _clip = new();
+        private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(33);
+
         private bool _enabled;
+        private Bitmap? _captureBitmap;
+        private WriteableBitmap? _frame;
+        private Rectangle _lastBounds;
+        private TimeSpan _lastFrameTime;
         private IntPtr _captureExcludedWindow;
 
         public static bool IsSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
@@ -50,9 +54,6 @@ namespace Bloxstrap.UI.Elements.Overlay
             _layer.Clip = _clip;
             _layer.SizeChanged += (_, _) => UpdateClip();
 
-            _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(125) };
-            _timer.Tick += (_, _) => RefreshBackdrop();
-
             _window.IsVisibleChanged += (_, _) => UpdateCapture();
             _window.Closed += (_, _) => StopCapture();
         }
@@ -65,7 +66,7 @@ namespace Bloxstrap.UI.Elements.Overlay
                 return;
             }
 
-            if (_timer.IsEnabled)
+            if (_captureExcludedWindow != IntPtr.Zero)
                 return;
 
             IntPtr handle = new WindowInteropHelper(_window).Handle;
@@ -78,13 +79,17 @@ namespace Bloxstrap.UI.Elements.Overlay
             }
 
             _captureExcludedWindow = handle;
-            _timer.Start();
+            CompositionTarget.Rendering += OnRendering;
         }
 
         private void StopCapture()
         {
-            _timer.Stop();
+            CompositionTarget.Rendering -= OnRendering;
             _image.Source = null;
+            _frame = null;
+            _captureBitmap?.Dispose();
+            _captureBitmap = null;
+            _lastBounds = Rectangle.Empty;
             _layer.Visibility = Visibility.Hidden;
 
             if (_captureExcludedWindow != IntPtr.Zero)
@@ -102,44 +107,66 @@ namespace Bloxstrap.UI.Elements.Overlay
             _clip.RadiusY = radius;
         }
 
-        private void RefreshBackdrop()
+        private void OnRendering(object? sender, EventArgs e)
         {
-            UpdateClip();
+            var renderTime = ((RenderingEventArgs)e).RenderingTime;
+            if (renderTime == _lastFrameTime && _frame is not null)
+                return;
 
+            UpdateClip();
             var topLeft = _layer.PointToScreen(new Point());
             var bottomRight = _layer.PointToScreen(new Point(_layer.ActualWidth, _layer.ActualHeight));
             var bounds = Rectangle.FromLTRB((int)Math.Floor(topLeft.X), (int)Math.Floor(topLeft.Y),
                 (int)Math.Ceiling(bottomRight.X), (int)Math.Ceiling(bottomRight.Y));
+            if (bounds == _lastBounds && renderTime - _lastFrameTime < FrameInterval)
+                return;
+
+            _lastFrameTime = renderTime;
+            _lastBounds = bounds;
             var capture = Rectangle.Intersect(bounds, System.Windows.Forms.SystemInformation.VirtualScreen);
             if (capture.Width <= 0 || capture.Height <= 0)
+            {
+                _layer.Visibility = Visibility.Hidden;
                 return;
+            }
 
             try
             {
-                using var bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb);
-                using (var graphics = Graphics.FromImage(bitmap))
+                if (_captureBitmap is null || _captureBitmap.Size != bounds.Size)
                 {
+                    _captureBitmap?.Dispose();
+                    _captureBitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppRgb);
+                    _frame = new WriteableBitmap(bounds.Width, bounds.Height, 96, 96, PixelFormats.Bgr32, null);
+                }
+
+                using (var graphics = Graphics.FromImage(_captureBitmap))
+                {
+                    if (capture != bounds)
+                        graphics.Clear(System.Drawing.Color.Black);
+
                     var offset = new System.Drawing.Point(capture.X - bounds.X, capture.Y - bounds.Y);
                     graphics.CopyFromScreen(capture.Location, offset, capture.Size, CopyPixelOperation.SourceCopy);
                 }
 
-                var pixels = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height),
+                var pixels = _captureBitmap.LockBits(new Rectangle(0, 0, bounds.Width, bounds.Height),
                     ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
                 try
                 {
-                    _image.Source = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Bgr32,
-                        null, pixels.Scan0, pixels.Stride * pixels.Height, pixels.Stride);
+                    _frame!.WritePixels(new Int32Rect(0, 0, pixels.Width, pixels.Height),
+                        pixels.Scan0, pixels.Stride * pixels.Height, pixels.Stride);
                 }
                 finally
                 {
-                    bitmap.UnlockBits(pixels);
+                    _captureBitmap.UnlockBits(pixels);
                 }
 
+                _image.Width = _layer.ActualWidth;
+                _image.Height = _layer.ActualHeight;
+                _image.Source = _frame;
                 _layer.Visibility = Visibility.Visible;
             }
             catch (ExternalException)
             {
-                _image.Source = null;
                 _layer.Visibility = Visibility.Hidden;
             }
         }

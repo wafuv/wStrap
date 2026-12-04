@@ -2296,6 +2296,9 @@ Press cancel to go back.</value>
   <data name="Overlay.Menu.Io" xml:space="preserve">
     <value>I/O</value>
   </data>
+  <data name="Overlay.Menu.PingHint" xml:space="preserve">
+    <value>Enable Performance Stats in Roblox settings to show network ping.</value>
+  </data>
   <data name="Overlay.Menu.Ping" xml:space="preserve">
     <value>Ping</value>
   </data>
@@ -2310,6 +2313,9 @@ Press cancel to go back.</value>
   </data>
   <data name="Overlay.Menu.AutoRejoinHint" xml:space="preserve">
     <value>Return to the server after a crash</value>
+  </data>
+  <data name="Overlay.Menu.Collapse" xml:space="preserve">
+    <value>Collapse capsule</value>
   </data>
   <data name="Overlay.Menu.Blur" xml:space="preserve">
     <value>Blur capsule background</value>

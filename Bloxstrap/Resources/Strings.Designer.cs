@@ -6225,6 +6225,15 @@ namespace Bloxstrap.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Enable Performance Stats in Roblox settings to show network ping.
+        /// </summary>
+        public static string Overlay_Menu_PingHint {
+            get {
+                return ResourceManager.GetString("Overlay.Menu.PingHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Ping.
         /// </summary>
         public static string Overlay_Menu_Ping {
@@ -6266,6 +6275,15 @@ namespace Bloxstrap.Resources {
         public static string Overlay_Menu_AutoRejoinHint {
             get {
                 return ResourceManager.GetString("Overlay.Menu.AutoRejoinHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Collapse capsule.
+        /// </summary>
+        public static string Overlay_Menu_Collapse {
+            get {
+                return ResourceManager.GetString("Overlay.Menu.Collapse", resourceCulture);
             }
         }
 

@@ -14,12 +14,13 @@
         Background="{x:Null}"
         WindowStartupLocation="Manual"
         SourceInitialized="Window_SourceInitialized"
+        PreviewMouseLeftButtonDown="Window_PreviewMouseLeftButtonDown"
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
         MouseRightButtonUp="Window_MouseRightButtonUp">
     <Border x:Name="OverlayBorder" Width="172" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="12" Background="#E0141414" BorderBrush="#59FFFFFF" BorderThickness="1.5">
         <Grid>
             <Grid x:Name="BlurLayer" IsHitTestVisible="False" Visibility="Collapsed">
-                <Image x:Name="BlurImage" Stretch="Fill">
+                <Image x:Name="BlurImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Image.Effect>
                         <BlurEffect Radius="16" RenderingBias="Performance" />
                     </Image.Effect>
@@ -39,7 +40,7 @@
                 </Grid.ColumnDefinitions>
                 <Image x:Name="GameIcon" Grid.Column="0" Width="24" Height="24" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" Visibility="Collapsed" />
                 <ui:SymbolIcon x:Name="WifiIcon" Grid.Column="1" Symbol="WifiOff24" FontSize="14" Foreground="#808080" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock x:Name="PingText" Grid.Column="2" Text="—" Foreground="White" FontSize="12" FontWeight="Medium" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
+                <TextBlock x:Name="PingText" ToolTip="{x:Static resources:Strings.Overlay_Menu_PingHint}" Grid.Column="2" Text="—" Foreground="White" FontSize="12" FontWeight="Medium" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
                 <TextBlock x:Name="TimeText" Grid.Column="3" Text="0:00" Foreground="#E6E6E6" FontSize="12" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="10,0,8,0" />
                 <TextBlock x:Name="ClockText" Grid.Column="4" Text="" Foreground="#B4FFFFFF" FontSize="11" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,2,0" Visibility="Collapsed" />
                 <Button x:Name="CloseButton" Grid.Column="5" Click="CloseButton_Click" Background="Transparent" BorderThickness="0" Padding="2" Cursor="Hand" VerticalAlignment="Center" Focusable="False">
@@ -56,13 +57,21 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                             <ui:SymbolIcon x:Name="ExpWifiIcon" Symbol="WifiOff24" FontSize="14" Foreground="White" Opacity="0.4" />
-                            <TextBlock x:Name="ExpPingText" Text="—" Foreground="White" FontSize="12" FontWeight="Medium" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                            <TextBlock x:Name="ExpPingText" ToolTip="{x:Static resources:Strings.Overlay_Menu_PingHint}" Text="—" Foreground="White" FontSize="12" FontWeight="Medium" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="5,0,0,0" />
                             <TextBlock x:Name="ExpRegionText" Text="" Foreground="#B4FFFFFF" FontSize="11" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed" />
                         </StackPanel>
                         <TextBlock x:Name="ExpTimeText" Grid.Column="2" Text="0:00" Foreground="#E6E6E6" FontSize="12" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
+                        <Button x:Name="CollapseButton" Grid.Column="3" Click="CollapseButton_Click" Margin="6,0,0,0"
+                                Width="24" Height="24" Background="Transparent" BorderThickness="0" Padding="4" Cursor="Hand"
+                                ToolTip="{x:Static resources:Strings.Overlay_Menu_Collapse}"
+                                AutomationProperties.Name="{x:Static resources:Strings.Overlay_Menu_Collapse}">
+                            <Path Data="M 0,5 L 5,0 L 10,5" Stroke="White" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        </Button>
                     </Grid>
 
                     <Button x:Name="RejoinButton" Click="RejoinButton_Click" Margin="0,4,0,2" Padding="6,4"
@@ -113,7 +122,7 @@
                     </Grid>
 
                     <TextBlock Text="{x:Static resources:Strings.Overlay_Menu_Ping}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,8,0,2" />
-                    <Canvas x:Name="PingChart" Height="52" ClipToBounds="True">
+                    <Canvas x:Name="PingChart" ToolTip="{x:Static resources:Strings.Overlay_Menu_PingHint}" Height="52" ClipToBounds="True">
                         <Polyline x:Name="PingPolyline" Stroke="#4F8CFF" StrokeThickness="1.5" />
                     </Canvas>
 

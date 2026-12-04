@@ -1,4 +1,3 @@
-using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -36,8 +35,7 @@ namespace Bloxstrap.UI.Elements.Overlay
 
         private bool _closedByUser = false;
 
-        private System.Threading.Timer? _pingTimer;
-        private string? _pingHost;
+        private CancellationTokenSource? _pingCancellation;
 
         private string? _gameName;
         private string? _serverRegion;
@@ -236,7 +234,7 @@ namespace Bloxstrap.UI.Elements.Overlay
                 {
                     GameIcon.Visibility = Visibility.Collapsed;
                     GameIcon.Source = null;
-                    UpdatePingDisplay(null, false);
+                    UpdatePingDisplay(null);
                 }
 
                 UpdateTimerText();
@@ -451,16 +449,19 @@ namespace Bloxstrap.UI.Elements.Overlay
             App.State.Save();
         }
 
+        private void Window_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (_expanded && !IsInsideActionRow(e.OriginalSource as DependencyObject))
+            {
+                e.Handled = true;
+                CollapseMenu();
+            }
+        }
+
         private void Window_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (_expanded)
-            {
-                // clicks on the action rows handle themselves, anything else collapses the menu
-                if (!IsInsideActionRow(e.OriginalSource as DependencyObject))
-                    CollapseMenu();
-
                 return;
-            }
 
             // remember where the drag started so we can tell a click from a drag
             Point origin = e.GetPosition(this);
@@ -490,14 +491,14 @@ namespace Bloxstrap.UI.Elements.Overlay
         {
             while (source is not null)
             {
-                if (source == RejoinButton || source == BlurToggle || source == ScreenshotRow || source == CopyInviteRow ||
+                if (source == CollapseButton || source == RejoinButton || source == BlurToggle || source == ScreenshotRow || source == CopyInviteRow ||
                     source == InfoRow || source == RestartRow ||
                     source == OverlayToggle || source == StatisticsToggle ||
                     source == WatchdogToggle || source == RejoinToggle ||
                     source == RobuxInput || source == RemindersPanel || source is System.Windows.Controls.Primitives.ScrollBar)
                     return true;
 
-                source = VisualTreeHelper.GetParent(source);
+                source = source is FrameworkContentElement content ? content.Parent : VisualTreeHelper.GetParent(source);
             }
 
             return false;
@@ -663,6 +664,8 @@ namespace Bloxstrap.UI.Elements.Overlay
         #endregion
 
         #region Expanded menu actions
+
+        private void CollapseButton_Click(object sender, RoutedEventArgs e) => CollapseMenu();
 
         private void RejoinButton_Click(object sender, RoutedEventArgs e)
         {
@@ -957,6 +960,7 @@ namespace Bloxstrap.UI.Elements.Overlay
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
             _closedByUser = true;
+            StopPinging();
             _timer.Stop();
             Hide();
         }
@@ -966,7 +970,7 @@ namespace Bloxstrap.UI.Elements.Overlay
         /// <summary>
         /// Updates the wifi icon, ping number and the compact circle's latency dot.
         /// </summary>
-        private void UpdatePingDisplay(int? latency, bool pinging)
+        private void UpdatePingDisplay(int? latency)
         {
             Color dotColor;
 
@@ -991,15 +995,6 @@ namespace Bloxstrap.UI.Elements.Overlay
                          : l <= 200 ? Color.FromRgb(233, 117, 72)
                          : Color.FromRgb(224, 108, 92);
             }
-            else if (pinging)
-            {
-                PingText.Text = "…";
-                ExpPingText.Text = "…";
-                ExpWifiIcon.Opacity = 0.8;
-                ExpWifiIcon.Symbol = SymbolRegular.WifiWarning24;
-                WifiIcon.Symbol = SymbolRegular.WifiWarning24;
-                dotColor = Colors.White;
-            }
             else
             {
                 PingText.Text = "—";
@@ -1016,92 +1011,78 @@ namespace Bloxstrap.UI.Elements.Overlay
 
         private void StartPinging()
         {
-            const string LOG_IDENT = "GameOverlayWindow::StartPinging";
-
-            ActivityData? data = _activityWatcher?.Data;
-
-            if (data is null || !data.MachineAddressValid)
-            {
-                _pingHost = null;
-                UpdatePingDisplay(null, false);
-                return;
-            }
-
-            _pingHost = data.MachineAddress;
-            UpdatePingDisplay(null, true);
-
+            StopPinging();
+            _pingHistory.Clear();
+            DrawPingChart();
             _pingSum = 0;
             _pingCount = 0;
             _lastLatency = null;
 
-            _pingTimer?.Dispose();
-            int interval = Math.Max(1, App.Settings.Prop.GameOverlayPingInterval) * 1000;
-            _pingTimer = new System.Threading.Timer(async _ => await PingLoop(), null, 0, interval);
-
-            App.Logger.WriteLine(LOG_IDENT, $"Pinging game server {_pingHost}");
+            _pingCancellation = new CancellationTokenSource();
+            var token = _pingCancellation.Token;
+            var interval = TimeSpan.FromSeconds(Math.Max(1, App.Settings.Prop.GameOverlayPingInterval));
+            _ = Task.Run(() => ReadPingLoopAsync(interval, token));
         }
 
         private void StopPinging()
         {
-            _pingHost = null;
-            _pingTimer?.Dispose();
-            _pingTimer = null;
-            UpdatePingDisplay(null, false);
+            _pingCancellation?.Cancel();
+            _pingCancellation?.Dispose();
+            _pingCancellation = null;
+            UpdatePingDisplay(null);
         }
 
-        private async Task PingLoop()
+        private async Task ReadPingLoopAsync(TimeSpan interval, CancellationToken token)
         {
-            string? host = _pingHost;
-
-            int? latency = null;
-
-            if (!String.IsNullOrEmpty(host))
-            {
-                try
-                {
-                    using var ping = new Ping();
-                    PingReply reply = await ping.SendPingAsync(host, 1500);
-
-                    if (reply.Status == IPStatus.Success)
-                        latency = (int)reply.RoundtripTime;
-                }
-                catch (Exception)
-                {
-                    // network hiccups are expected, the next tick will retry
-                }
-            }
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+                return;
 
             try
             {
-                Dispatcher.Invoke(() =>
+                var reader = new RobloxPingReader();
+                using var timer = new PeriodicTimer(interval);
+                do
                 {
-                    UpdatePingDisplay(latency, true);
-
-                    if (latency is int l)
+                    if (IsOverlayVisibleForPing())
                     {
-                        _pingSum += l;
-                        _pingCount++;
-
-                        // blink the icons when the latency jumps sharply
-                        if (_lastLatency is int prev && Math.Abs(l - prev) > 80)
-                        {
-                            var pulse = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-                            pulse.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-                            pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0.15, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(120))));
-                            pulse.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(300))));
-
-                            WifiIcon.BeginAnimation(OpacityProperty, pulse);
-                            ExpWifiIcon.BeginAnimation(OpacityProperty, pulse.Clone());
-                        }
-
-                        _lastLatency = l;
+                        int? latency = await reader.ReadAsync(_watcher.RobloxWindowHandle);
+                        await Dispatcher.InvokeAsync(() => ApplyPingSample(latency), DispatcherPriority.Background, token);
                     }
-                });
+                }
+                while (await timer.WaitForNextTickAsync(token));
             }
-            catch (Exception)
+            catch (OperationCanceledException) when (token.IsCancellationRequested || Dispatcher.HasShutdownStarted)
             {
-                // the overlay may be gone by the time the ping returns
             }
+            catch (Exception ex) when (ex is ExternalException or InvalidOperationException)
+            {
+                App.Logger.WriteException("GameOverlayWindow::ReadPingLoopAsync", ex);
+            }
+        }
+
+        private bool IsOverlayVisibleForPing() => Dispatcher.Invoke(() => IsVisible);
+
+        private void ApplyPingSample(int? latency)
+        {
+            UpdatePingDisplay(latency);
+            if (latency is not int milliseconds)
+                return;
+
+            _pingSum += milliseconds;
+            _pingCount++;
+
+            if (_lastLatency is int previous && Math.Abs(milliseconds - previous) > 80)
+            {
+                var pulse = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+                pulse.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+                pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0.15, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(120))));
+                pulse.KeyFrames.Add(new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(300))));
+
+                WifiIcon.BeginAnimation(OpacityProperty, pulse);
+                ExpWifiIcon.BeginAnimation(OpacityProperty, pulse.Clone());
+            }
+
+            _lastLatency = milliseconds;
         }
 
         #endregion
