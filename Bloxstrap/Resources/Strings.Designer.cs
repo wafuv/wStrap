@@ -5529,7 +5529,7 @@ namespace Bloxstrap.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Click to rejoin the last server.
+        ///   Looks up a localized string similar to Click to open the capsule menu.
         /// </summary>
         public static string Menu_Integrations_GameOverlay_RejoinHint {
             get {
@@ -6266,6 +6266,15 @@ namespace Bloxstrap.Resources {
         public static string Overlay_Menu_AutoRejoinHint {
             get {
                 return ResourceManager.GetString("Overlay.Menu.AutoRejoinHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Blur capsule background.
+        /// </summary>
+        public static string Overlay_Menu_Blur {
+            get {
+                return ResourceManager.GetString("Overlay.Menu.Blur", resourceCulture);
             }
         }
 

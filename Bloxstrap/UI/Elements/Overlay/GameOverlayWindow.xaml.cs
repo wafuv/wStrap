@@ -16,7 +16,7 @@ namespace Bloxstrap.UI.Elements.Overlay
 {
     /// <summary>
     /// A small always-on-top draggable pill overlay shown while playing, in a minimal black and white Roblox style.
-    /// Shows live server ping and session time. Left click rejoins the last server, right click opens server details.
+    /// Shows live server ping and session time. Left click opens the menu, right click opens server details.
     /// </summary>
     public partial class GameOverlayWindow : Window
     {
@@ -32,6 +32,7 @@ namespace Bloxstrap.UI.Elements.Overlay
         private readonly Watcher _watcher;
 
         private readonly DispatcherTimer _timer;
+        private readonly CapsuleBackdrop _backdrop;
 
         private bool _closedByUser = false;
 
@@ -85,6 +86,9 @@ namespace Bloxstrap.UI.Elements.Overlay
             // pill darkness is user-configurable (blended towards black)
             byte shade = (byte)(0x14 * Math.Clamp((int)App.Settings.Prop.GameOverlayOpacity, 40, 240) / 200);
             OverlayBorder.Background = new SolidColorBrush(Color.FromRgb(shade, shade, shade));
+            BlurTint.Background = new SolidColorBrush(Color.FromArgb(180, shade, shade, shade));
+            _backdrop = new CapsuleBackdrop(this, OverlayBorder, BlurLayer, BlurImage);
+            _backdrop.Enabled = App.Settings.Prop.GameOverlayBlur;
 
             // size setting scales the whole pill
             _scale = App.Settings.Prop.GameOverlaySize switch
@@ -120,6 +124,7 @@ namespace Bloxstrap.UI.Elements.Overlay
                     RefreshGameInfo();
                     StartPinging();
                     _timer.Start();
+                    UpdateRejoinButton();
                     Show();
                 });
 
@@ -128,6 +133,7 @@ namespace Bloxstrap.UI.Elements.Overlay
                 {
                     StopPinging();
                     _timer.Stop();
+                    UpdateRejoinButton();
                 });
             }
             else
@@ -347,18 +353,24 @@ namespace Bloxstrap.UI.Elements.Overlay
             ToolTip = tooltip;
         }
 
+        private ActivityData? GetLastServer()
+        {
+            if (_activityWatcher is { InGame: true, Data: { PlaceId: > 0 } currentServer })
+                return currentServer;
+
+            // Joined sessions are stored newest first.
+            return _activityWatcher?.History.Find(activity => activity.PlaceId > 0);
+        }
+
+        private void UpdateRejoinButton() => RejoinButton.IsEnabled = GetLastServer() is not null;
+
         private void RejoinLastServer()
         {
             const string LOG_IDENT = "GameOverlayWindow::RejoinLastServer";
 
-            if (_activityWatcher is null)
+            ActivityData? activity = GetLastServer();
+            if (activity is null)
                 return;
-
-            ActivityData? activity = _activityWatcher.InGame ? _activityWatcher.Data : _activityWatcher.History.FirstOrDefault();
-
-            if (activity is null || activity.PlaceId == 0)
-                return;
-
             string deeplink = activity.GetInviteDeeplink(false, true);
 
             App.Logger.WriteLine(LOG_IDENT, $"Rejoining last server (placeId={activity.PlaceId})");
@@ -478,11 +490,11 @@ namespace Bloxstrap.UI.Elements.Overlay
         {
             while (source is not null)
             {
-                if (source == RejoinRow || source == ScreenshotRow || source == CopyInviteRow ||
+                if (source == RejoinButton || source == BlurToggle || source == ScreenshotRow || source == CopyInviteRow ||
                     source == InfoRow || source == RestartRow ||
                     source == OverlayToggle || source == StatisticsToggle ||
                     source == WatchdogToggle || source == RejoinToggle ||
-                    source == RobuxInput || source == RemindersPanel)
+                    source == RobuxInput || source == RemindersPanel || source is System.Windows.Controls.Primitives.ScrollBar)
                     return true;
 
                 source = VisualTreeHelper.GetParent(source);
@@ -513,15 +525,24 @@ namespace Bloxstrap.UI.Elements.Overlay
             UpdateMonitorStats();
             UpdateRemindersPanel();
 
-            bool hasServer = _activityWatcher is not null &&
-                ((_activityWatcher.InGame && _activityWatcher.Data.PlaceId != 0) || _activityWatcher.History.Any(x => x.PlaceId != 0));
+            UpdateRejoinButton();
+            BlurToggle.IsChecked = _backdrop.Enabled;
+            BlurToggle.IsEnabled = CapsuleBackdrop.IsSupported;
 
-            RejoinRow.Visibility = hasServer ? Visibility.Visible : Visibility.Collapsed;
+            CompactPanel.Visibility = Visibility.Collapsed;
+            ExpandedPanel.Visibility = Visibility.Visible;
+            ExpandedPanel.ScrollToTop();
 
-            // the border is scaled by a LayoutTransform, so animate in logical units and check the screen in scaled ones
+            // The border is scaled by a LayoutTransform. Size the scrolling menu within the current work area.
+            var screen = System.Windows.Forms.Screen.FromHandle(_hwnd);
+            var workArea = screen.WorkingArea;
+            var topLeft = PointFromScreen(new Point(workArea.Left, workArea.Top));
+            var bottomRight = PointFromScreen(new Point(workArea.Right, workArea.Bottom));
+            double maxHeight = Math.Max(1, (bottomRight.Y - topLeft.Y - 8) / _scale);
             double targetWidth = ExpandedWidth;
-            ExpandedPanel.Measure(new Size(ExpandedWidth - 32, double.PositiveInfinity));
-            double targetHeight = Math.Clamp(Math.Ceiling(ExpandedPanel.DesiredSize.Height + 32), ExpandedHeight, 660);
+            ExpandedPanel.Measure(new Size(ExpandedWidth - OverlayBorder.BorderThickness.Left - OverlayBorder.BorderThickness.Right,
+                double.PositiveInfinity));
+            double targetHeight = Math.Min(maxHeight, Math.Clamp(Math.Ceiling(ExpandedPanel.DesiredSize.Height + 4), ExpandedHeight, 660));
             double visualWidth = Math.Round(targetWidth * _scale);
             double visualHeight = Math.Round(targetHeight * _scale);
 
@@ -530,19 +551,15 @@ namespace Bloxstrap.UI.Elements.Overlay
             _collapseFinalized = true;
 
             // keep the expanded menu on screen
-            if (Top + visualHeight > SystemParameters.WorkArea.Bottom - 4)
-                Top = SystemParameters.WorkArea.Bottom - visualHeight - 4;
+            if (bottomRight.Y < visualHeight + 4)
+                Top += bottomRight.Y - visualHeight - 4;
 
-            if (Left + visualWidth > SystemParameters.WorkArea.Right - 4)
-                Left = SystemParameters.WorkArea.Right - visualWidth - 4;
+            if (bottomRight.X < visualWidth + 4)
+                Left += bottomRight.X - visualWidth - 4;
 
             // a little overshoot gives the expansion a springy feel
             var ease = new BackEase { Amplitude = 0.3, EasingMode = EasingMode.EaseOut };
             var duration = TimeSpan.FromMilliseconds(300);
-
-            // deterministic state switch - only one panel is ever visible
-            CompactPanel.Visibility = Visibility.Collapsed;
-            ExpandedPanel.Visibility = Visibility.Visible;
 
             OverlayBorder.BeginAnimation(WidthProperty, new DoubleAnimation(OverlayBorder.ActualWidth, targetWidth, duration) { EasingFunction = ease });
             OverlayBorder.BeginAnimation(HeightProperty, new DoubleAnimation(OverlayBorder.ActualHeight, targetHeight, duration) { EasingFunction = ease });
@@ -552,7 +569,7 @@ namespace Bloxstrap.UI.Elements.Overlay
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, DrawPingChart);
 
             // stagger the menu rows in
-            UIElement[] rows = { RejoinRow, ScreenshotRow, CopyInviteRow, InfoRow, RestartRow, OverlayToggleRow, StatisticsToggleRow };
+            UIElement[] rows = { ScreenshotRow, CopyInviteRow, InfoRow, RestartRow, OverlayToggleRow, StatisticsToggleRow };
 
             for (int i = 0; i < rows.Length; i++)
             {
@@ -647,10 +664,18 @@ namespace Bloxstrap.UI.Elements.Overlay
 
         #region Expanded menu actions
 
-        private void RejoinRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        private void RejoinButton_Click(object sender, RoutedEventArgs e)
         {
             CollapseMenu();
             RejoinLastServer();
+        }
+
+        private void BlurToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _backdrop.Enabled = BlurToggle.IsChecked == true;
+            BlurToggle.IsChecked = _backdrop.Enabled;
+            App.Settings.Prop.GameOverlayBlur = _backdrop.Enabled;
+            App.Settings.Save();
         }
 
         private void RestartRow_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -1081,28 +1106,8 @@ namespace Bloxstrap.UI.Elements.Overlay
 
         #endregion
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct ACCENT_POLICY
-        {
-            public int AccentState;
-            public int AccentFlags;
-            public uint GradientColor;
-            public int AnimationId;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct WINDOWCOMPOSITIONATTRIBDATA
-        {
-            public int Attrib;
-            public IntPtr Data;
-            public int SizeOfData;
-        }
-
         [DllImport("user32.dll")]
         private static extern bool IsIconic(IntPtr hwnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool SetWindowCompositionAttribute(IntPtr hwnd, ref WINDOWCOMPOSITIONATTRIBDATA data);
 
         [DllImport("user32.dll")]
         private static extern int GetWindowLong(IntPtr hWnd, int nIndex);

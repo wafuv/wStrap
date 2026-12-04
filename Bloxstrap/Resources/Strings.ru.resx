@@ -1692,10 +1692,10 @@ wStrap был установлен по адресу "{1}".</value>
     <value>Время игры за последние 14 дней</value>
   </data>
   <data name="Menu.Integrations.GameOverlay.RejoinHint" xml:space="preserve">
-    <value>Клик — вернуться на последний сервер</value>
+    <value>Нажмите, чтобы открыть меню капсулы</value>
   </data>
   <data name="Menu.Integrations.GameOverlay.Rejoin" xml:space="preserve">
-    <value>Вернуться на сервер</value>
+    <value>На последний сервер</value>
   </data>
   <data name="Menu.Integrations.GameOverlay.AvgPing" xml:space="preserve">
     <value>Средний пинг: {0} мс</value>
@@ -1961,6 +1961,9 @@ wStrap был установлен по адресу "{1}".</value>
   </data>
   <data name="Overlay.Menu.AutoRejoinHint" xml:space="preserve">
     <value>Вернуться на сервер после вылета</value>
+  </data>
+  <data name="Overlay.Menu.Blur" xml:space="preserve">
+    <value>Размытие фона капсулы</value>
   </data>
   <data name="Overlay.Menu.Reminders" xml:space="preserve">
     <value>Напоминания</value>

@@ -2041,7 +2041,7 @@ Press cancel to go back.</value>
     <value>Playtime, last 14 days</value>
   </data>
   <data name="Menu.Integrations.GameOverlay.RejoinHint" xml:space="preserve">
-    <value>Click to rejoin the last server</value>
+    <value>Click to open the capsule menu</value>
   </data>
   <data name="Menu.Integrations.GameOverlay.Rejoin" xml:space="preserve">
     <value>Rejoin last server</value>
@@ -2310,6 +2310,9 @@ Press cancel to go back.</value>
   </data>
   <data name="Overlay.Menu.AutoRejoinHint" xml:space="preserve">
     <value>Return to the server after a crash</value>
+  </data>
+  <data name="Overlay.Menu.Blur" xml:space="preserve">
+    <value>Blur capsule background</value>
   </data>
   <data name="Overlay.Menu.Reminders" xml:space="preserve">
     <value>Reminders</value>

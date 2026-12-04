@@ -18,6 +18,15 @@
         MouseRightButtonUp="Window_MouseRightButtonUp">
     <Border x:Name="OverlayBorder" Width="172" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="12" Background="#E0141414" BorderBrush="#59FFFFFF" BorderThickness="1.5">
         <Grid>
+            <Grid x:Name="BlurLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                <Image x:Name="BlurImage" Stretch="Fill">
+                    <Image.Effect>
+                        <BlurEffect Radius="16" RenderingBias="Performance" />
+                    </Image.Effect>
+                </Image>
+                <Border x:Name="BlurTint" />
+            </Grid>
+
             <!-- compact pill with live info -->
             <Grid x:Name="CompactPanel" Background="Transparent">
                 <Grid.ColumnDefinitions>
@@ -39,163 +48,171 @@
             </Grid>
 
             <!-- expanded menu -->
-            <StackPanel x:Name="ExpandedPanel" Background="Transparent" Visibility="Collapsed" Margin="12,4">
-                <Grid Margin="0,4,0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:SymbolIcon x:Name="ExpWifiIcon" Symbol="WifiOff24" FontSize="14" Foreground="White" Opacity="0.4" />
-                        <TextBlock x:Name="ExpPingText" Text="—" Foreground="White" FontSize="12" FontWeight="Medium" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="5,0,0,0" />
-                        <TextBlock x:Name="ExpRegionText" Text="" Foreground="#B4FFFFFF" FontSize="11" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed" />
-                    </StackPanel>
-                    <TextBlock x:Name="ExpTimeText" Grid.Column="2" Text="0:00" Foreground="#E6E6E6" FontSize="12" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
-                </Grid>
+            <ScrollViewer x:Name="ExpandedPanel" Background="Transparent" Visibility="Collapsed" Margin="12,4"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Grid Margin="0,4,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:SymbolIcon x:Name="ExpWifiIcon" Symbol="WifiOff24" FontSize="14" Foreground="White" Opacity="0.4" />
+                            <TextBlock x:Name="ExpPingText" Text="—" Foreground="White" FontSize="12" FontWeight="Medium" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                            <TextBlock x:Name="ExpRegionText" Text="" Foreground="#B4FFFFFF" FontSize="11" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBlock x:Name="ExpTimeText" Grid.Column="2" Text="0:00" Foreground="#E6E6E6" FontSize="12" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
+                    </Grid>
 
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Version}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
-                    <TextBlock x:Name="MenuVersionText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
-                </Grid>
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Memory}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
-                    <TextBlock x:Name="MenuMemText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
-                </Grid>
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Cpu}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
-                    <TextBlock x:Name="MenuCpuText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
-                </Grid>
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Io}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
-                    <TextBlock x:Name="MenuNetText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
-                </Grid>
+                    <Button x:Name="RejoinButton" Click="RejoinButton_Click" Margin="0,4,0,2" Padding="6,4"
+                            FontFamily="{StaticResource Rubik}" FontSize="12"
+                            Content="{x:Static resources:Strings.Menu_Integrations_GameOverlay_Rejoin}" />
+                    <Grid Margin="0,2,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Blur}"
+                                   Foreground="#E6E6E6" FontSize="12" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
+                        <ui:ToggleSwitch x:Name="BlurToggle" Grid.Column="1" Click="BlurToggle_Click"
+                                         AutomationProperties.Name="{x:Static resources:Strings.Overlay_Menu_Blur}" />
+                    </Grid>
 
-                <TextBlock Text="{x:Static resources:Strings.Overlay_Menu_Ping}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,8,0,2" />
-                <Canvas x:Name="PingChart" Height="52" ClipToBounds="True">
-                    <Polyline x:Name="PingPolyline" Stroke="#4F8CFF" StrokeThickness="1.5" />
-                </Canvas>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Version}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MenuVersionText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Memory}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MenuMemText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Cpu}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MenuCpuText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
+                    </Grid>
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Io}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MenuNetText" Grid.Column="1" Text="—" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" TextAlignment="Right" />
+                    </Grid>
 
-                <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
+                    <TextBlock Text="{x:Static resources:Strings.Overlay_Menu_Ping}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,8,0,2" />
+                    <Canvas x:Name="PingChart" Height="52" ClipToBounds="True">
+                        <Polyline x:Name="PingPolyline" Stroke="#4F8CFF" StrokeThickness="1.5" />
+                    </Canvas>
 
-                <Grid Margin="0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Watchdog}" Foreground="#E6E6E6" FontSize="12" FontFamily="Inter" VerticalAlignment="Center" ToolTip="{x:Static resources:Strings.Overlay_Menu_WatchdogHint}" />
-                    <ui:ToggleSwitch x:Name="WatchdogToggle" Grid.Column="1" Click="WatchdogToggle_Click" />
-                </Grid>
-                <Grid Margin="0,2,0,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_AutoRejoin}" Foreground="#E6E6E6" FontSize="12" FontFamily="Inter" VerticalAlignment="Center" ToolTip="{x:Static resources:Strings.Overlay_Menu_AutoRejoinHint}" />
-                    <ui:ToggleSwitch x:Name="RejoinToggle" Grid.Column="1" Click="RejoinToggle_Click" />
-                </Grid>
+                    <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
 
-                <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Watchdog}" Foreground="#E6E6E6" FontSize="12" FontFamily="Inter" VerticalAlignment="Center" ToolTip="{x:Static resources:Strings.Overlay_Menu_WatchdogHint}" />
+                        <ui:ToggleSwitch x:Name="WatchdogToggle" Grid.Column="1" Click="WatchdogToggle_Click" />
+                    </Grid>
+                    <Grid Margin="0,2,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_AutoRejoin}" Foreground="#E6E6E6" FontSize="12" FontFamily="Inter" VerticalAlignment="Center" ToolTip="{x:Static resources:Strings.Overlay_Menu_AutoRejoinHint}" />
+                        <ui:ToggleSwitch x:Name="RejoinToggle" Grid.Column="1" Click="RejoinToggle_Click" />
+                    </Grid>
 
-                <TextBlock Text="{x:Static resources:Strings.Overlay_Menu_Reminders}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,2,0,2" />
-                <StackPanel x:Name="RemindersPanel" />
+                    <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
 
-                <Grid Margin="0,6,0,2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Robux}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
-                    <TextBox x:Name="RobuxInput" Grid.Column="1" Height="24" Padding="4,2" FontSize="12" FontFamily="Inter" TextChanged="RobuxInput_TextChanged" Margin="8,0,0,0" />
-                    <TextBlock x:Name="MenuUsdText" Grid.Column="2" Text="" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <TextBlock x:Name="MenuRubText" Grid.Column="3" Text="" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" Margin="8,0,0,0" />
-                </Grid>
+                    <TextBlock Text="{x:Static resources:Strings.Overlay_Menu_Reminders}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" Margin="0,2,0,2" />
+                    <StackPanel x:Name="RemindersPanel" />
 
-                <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
+                    <Grid Margin="0,6,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.Overlay_Menu_Robux}" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" />
+                        <TextBox x:Name="RobuxInput" Grid.Column="1" Height="24" Padding="4,2" FontSize="12" FontFamily="Inter" TextChanged="RobuxInput_TextChanged" Margin="8,0,0,0" />
+                        <TextBlock x:Name="MenuUsdText" Grid.Column="2" Text="" Foreground="#E6E6E6" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <TextBlock x:Name="MenuRubText" Grid.Column="3" Text="" Foreground="#B4FFFFFF" FontSize="11" FontFamily="Inter" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
 
-                <Grid x:Name="RejoinRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="RejoinRow_Click">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Grid.Column="0" Symbol="ArrowCounterclockwise24" FontSize="16" Foreground="White" />
-                    <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.Menu_Integrations_GameOverlay_Rejoin}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                </Grid>
+                    <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
 
-                <Grid x:Name="ScreenshotRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="ScreenshotRow_Click">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Grid.Column="0" Symbol="Camera20" FontSize="16" Foreground="White" />
-                    <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.Menu_Integrations_GameOverlay_Screenshot}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                </Grid>
+                    <Grid x:Name="ScreenshotRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="ScreenshotRow_Click">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="Camera20" FontSize="16" Foreground="White" />
+                        <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.Menu_Integrations_GameOverlay_Screenshot}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
 
-                <Grid x:Name="CopyInviteRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="CopyInviteRow_Click">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Grid.Column="0" Symbol="ClipboardLink24" FontSize="16" Foreground="White" />
-                    <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.Menu_Integrations_GameOverlay_CopyInvite}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                </Grid>
+                    <Grid x:Name="CopyInviteRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="CopyInviteRow_Click">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="ClipboardLink24" FontSize="16" Foreground="White" />
+                        <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.Menu_Integrations_GameOverlay_CopyInvite}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
 
-                <Grid x:Name="InfoRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="InfoRow_Click">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Grid.Column="0" Symbol="Info24" FontSize="16" Foreground="White" />
-                    <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.ContextMenu_ServerInformation_Title}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                </Grid>
+                    <Grid x:Name="InfoRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="InfoRow_Click">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="Info24" FontSize="16" Foreground="White" />
+                        <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.ContextMenu_ServerInformation_Title}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
 
-                <Grid x:Name="RestartRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="RestartRow_Click">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Grid.Column="0" Symbol="ArrowClockwise24" FontSize="16" Foreground="White" />
-                    <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.ContextMenu_RestartRoblox}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                </Grid>
+                    <Grid x:Name="RestartRow" Background="Transparent" Cursor="Hand" Margin="0,1,0,0" Opacity="0" MouseLeftButtonUp="RestartRow_Click">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="ArrowClockwise24" FontSize="16" Foreground="White" />
+                        <TextBlock Grid.Column="1" Text="{x:Static resources:Strings.ContextMenu_RestartRoblox}" Foreground="White" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
 
-                <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
+                    <Separator Background="#33FFFFFF" Margin="0,4,0,4" />
 
-                <Grid x:Name="OverlayToggleRow" Margin="0,1,0,1" Opacity="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.ContextMenu_Overlay}" Foreground="#E6E6E6" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
-                    <ui:ToggleSwitch x:Name="OverlayToggle" Grid.Column="1" Click="OverlayToggle_Click" />
-                </Grid>
+                    <Grid x:Name="OverlayToggleRow" Margin="0,1,0,1" Opacity="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.ContextMenu_Overlay}" Foreground="#E6E6E6" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
+                        <ui:ToggleSwitch x:Name="OverlayToggle" Grid.Column="1" Click="OverlayToggle_Click" />
+                    </Grid>
 
-                <Grid x:Name="StatisticsToggleRow" Margin="0,1,0,3" Opacity="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.ContextMenu_Statistics}" Foreground="#E6E6E6" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
-                    <ui:ToggleSwitch x:Name="StatisticsToggle" Grid.Column="1" Click="StatisticsToggle_Click" />
-                </Grid>
-            </StackPanel>
+                    <Grid x:Name="StatisticsToggleRow" Margin="0,1,0,3" Opacity="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{x:Static resources:Strings.ContextMenu_Statistics}" Foreground="#E6E6E6" FontSize="13" FontFamily="{StaticResource Rubik}" VerticalAlignment="Center" />
+                        <ui:ToggleSwitch x:Name="StatisticsToggle" Grid.Column="1" Click="StatisticsToggle_Click" />
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Border>
 </Window>

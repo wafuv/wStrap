@@ -59,6 +59,7 @@ namespace Bloxstrap.Models.Persistable
         public bool EnableGameStatistics { get; set; } = true;
         public bool EnableGameOverlay { get; set; } = false;
         public byte GameOverlayOpacity { get; set; } = 200;
+        public bool GameOverlayBlur { get; set; }
         public bool GameOverlayAutoHide { get; set; } = false;
         public bool GameOverlayWatchdog { get; set; } = false;
         public bool GameOverlayAutoRejoin { get; set; } = false;
